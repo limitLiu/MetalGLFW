@@ -1,0 +1,7 @@
+/target
+.DS_Store
+/.docker
+/build
+/.cache
+/cmake-build-debug
+/.idea
