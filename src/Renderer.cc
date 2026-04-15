@@ -1,4 +1,7 @@
 #include "Renderer.hpp"
+#include "Common.hpp"
+#include "Vertex.hpp"
+
 #include <spdlog/spdlog.h>
 
 #if __cplusplus >= 201703L
@@ -36,10 +39,7 @@ static NS::String *getResourcePath(const char *filename) {
 #endif
 }
 
-struct Vertex {
-  float position[2];
-  float color[4];
-};
+using namespace Engine;
 
 // 三角形顶点数据
 static constexpr Vertex vertices[] = {
@@ -78,14 +78,18 @@ void Renderer::createSwapChain() {
   m_metalLayer->setDevice(m_device.get());
   m_metalLayer->setPixelFormat(MTL::PixelFormatBGRA8Unorm);
   m_metalLayer->setFramebufferOnly(true);
-  m_metalLayer->setDrawableSize(CGSizeMake(m_width, m_height));
+
+  i32 width = 0;
+  i32 height = 0;
+  glfwGetFramebufferSize(m_window, &width, &height);
+  m_metalLayer->setDrawableSize(CGSizeMake(width, height));
 
   id contentView = reinterpret_cast<id (*)(id, SEL)>(objc_msgSend)(nsWindow, sel_getUid("contentView"));
   reinterpret_cast<void (*)(id, SEL, id)>(objc_msgSend)(contentView, sel_getUid("setLayer:"), m_metalLayer);
   reinterpret_cast<void (*)(id, SEL, BOOL)>(objc_msgSend)(contentView, sel_getUid("setWantsLayer:"), YES);
 }
 
-void Renderer::loadShaders() {
+auto Renderer::loadShaders() -> void {
   NS::Error *error = nullptr;
   const NS::String *libraryPath = getResourcePath("default.metallib");
   if (!libraryPath) {
@@ -155,8 +159,6 @@ void Renderer::createBuffers() {
 }
 
 void Renderer::resize(const CGFloat width, const CGFloat height) {
-  m_width = width;
-  m_height = height;
   if (m_metalLayer) {
     m_metalLayer->setDrawableSize(CGSizeMake(width, height));
   }

@@ -9,8 +9,8 @@
 #define GLFW_EXPOSE_NATIVE_COCOA
 #include <GLFW/glfw3native.h>
 
-class Renderer {
-public:
+namespace Engine {
+struct Renderer {
   explicit Renderer(GLFWwindow *window);
   ~Renderer();
 
@@ -19,14 +19,15 @@ public:
   void resize(const CGFloat width, const CGFloat height);
 
 private:
-  void loadShaders();
-  void createPipeline();
-  void createBuffers();
-  void createSwapChain();
+  auto loadShaders() -> void;
+
+  auto createPipeline() -> void;
+
+  auto createBuffers() -> void;
+
+  auto createSwapChain() -> void;
 
   GLFWwindow *m_window;
-  CGFloat m_width = 800;
-  CGFloat m_height = 600;
 
   NS::SharedPtr<MTL::Device> m_device;
   NS::SharedPtr<MTL::CommandQueue> m_commandQueue;
@@ -37,5 +38,6 @@ private:
   CA::MetalLayer *m_metalLayer = nullptr;
   CA::MetalDrawable *m_currentDrawable = nullptr;
 };
+} // namespace Engine
 
 #endif
