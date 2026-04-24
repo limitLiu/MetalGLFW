@@ -1,6 +1,6 @@
 #include "Game.hpp"
 
-i32 main() {
+auto main() -> i32 {
   Engine::Game game;
   game.initialize();
   game.run();

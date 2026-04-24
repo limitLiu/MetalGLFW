@@ -1,4 +1,4 @@
-#include "Renderer.hpp"
+#include "RenderSystem.hpp"
 #include "Common.hpp"
 #include "Vertex.hpp"
 
@@ -41,23 +41,18 @@ static NS::String *getResourcePath(const char *filename) {
 
 using namespace Engine;
 
-// 三角形顶点数据
-static constexpr Vertex vertices[] = {
-    // 位置          // 颜色 (RGBA)
-    {{0.0f, 0.5f}, {1.0f, 0.0f, 0.0f, 1.0f}},   // 顶部 - 红色
-    {{-0.5f, -0.5f}, {0.0f, 1.0f, 0.0f, 1.0f}}, // 左下 - 绿色
-    {{0.5f, -0.5f}, {0.0f, 0.0f, 1.0f, 1.0f}},  // 右下 - 蓝色
-};
+RenderSystem::RenderSystem(GLFWwindow *window) : m_window(window) {}
 
-Renderer::Renderer(GLFWwindow *window) : m_window(window) {}
-
-Renderer::~Renderer() {
+RenderSystem::~RenderSystem() {
   if (m_metalLayer) {
     m_metalLayer->release();
   }
+  if (m_currentDrawable) {
+    m_currentDrawable->release();
+  }
 }
 
-void Renderer::init() {
+void RenderSystem::init() {
   m_device = NS::TransferPtr(MTL::CreateSystemDefaultDevice());
   if (!m_device) {
     spdlog::error("Failed to create Metal device");
@@ -69,10 +64,9 @@ void Renderer::init() {
   createSwapChain();
   loadShaders();
   createPipeline();
-  createBuffers();
 }
 
-void Renderer::createSwapChain() {
+void RenderSystem::createSwapChain() {
   id nsWindow = glfwGetCocoaWindow(m_window);
   m_metalLayer = CA::MetalLayer::layer();
   m_metalLayer->setDevice(m_device.get());
@@ -89,7 +83,7 @@ void Renderer::createSwapChain() {
   reinterpret_cast<void (*)(id, SEL, BOOL)>(objc_msgSend)(contentView, sel_getUid("setWantsLayer:"), YES);
 }
 
-auto Renderer::loadShaders() -> void {
+auto RenderSystem::loadShaders() -> void {
   NS::Error *error = nullptr;
   const NS::String *libraryPath = getResourcePath("default.metallib");
   if (!libraryPath) {
@@ -115,7 +109,7 @@ auto Renderer::loadShaders() -> void {
   m_fragmentFunc = fragmentFunc;
 }
 
-void Renderer::createPipeline() {
+void RenderSystem::createPipeline() {
   if (!m_vertexFunc || !m_fragmentFunc) {
     spdlog::error("Shader functions not loaded");
     return;
@@ -154,19 +148,32 @@ void Renderer::createPipeline() {
   vertexDesc->release();
 }
 
-void Renderer::createBuffers() {
-  m_vertexBuffer = NS::TransferPtr(m_device->newBuffer(vertices, sizeof(vertices), MTL::ResourceStorageModeShared));
+auto RenderSystem::getVertexBuffer(const entt::entity entity, const MeshComponent &mesh) -> MTL::Buffer * {
+  const entt::id_type entityId = entt::to_integral(entity);
+  const usize meshSize = mesh.vertices.size() * sizeof(Vertex);
+  auto &buffer = m_meshBuffers[entityId];
+
+  if (!buffer || buffer->length() != meshSize) {
+    buffer = NS::TransferPtr(m_device->newBuffer(mesh.vertices.data(), meshSize, MTL::ResourceStorageModeShared));
+  }
+
+  return buffer.get();
 }
 
-void Renderer::resize(const CGFloat width, const CGFloat height) {
+void RenderSystem::resize(const CGFloat width, const CGFloat height) {
   if (m_metalLayer) {
     m_metalLayer->setDrawableSize(CGSizeMake(width, height));
   }
 }
 
-void Renderer::render() {
-  if (!m_pipelineState || !m_vertexBuffer) {
+void RenderSystem::render(const entt::registry &registry) {
+  if (!m_pipelineState) {
     return;
+  }
+
+  if (m_currentDrawable) {
+    m_currentDrawable->release();
+    m_currentDrawable = nullptr;
   }
 
   m_currentDrawable = m_metalLayer->nextDrawable();
@@ -185,8 +192,24 @@ void Renderer::render() {
 
   MTL::RenderCommandEncoder *encoder = commandBuffer->renderCommandEncoder(passDesc);
   encoder->setRenderPipelineState(m_pipelineState.get());
-  encoder->setVertexBuffer(m_vertexBuffer.get(), 0, 0);
-  encoder->drawPrimitives(MTL::PrimitiveTypeTriangle, static_cast<NS::UInteger>(0), static_cast<NS::UInteger>(3));
+
+  const auto view = registry.view<const MeshComponent, const RenderableComponent>();
+  for (const entt::entity entity : view) {
+    const auto &mesh = view.get<const MeshComponent>(entity);
+    if (mesh.vertices.empty()) {
+      continue;
+    }
+
+    const MTL::Buffer *vertexBuffer = getVertexBuffer(entity, mesh);
+    if (!vertexBuffer) {
+      continue;
+    }
+
+    encoder->setVertexBuffer(vertexBuffer, 0, 0);
+    encoder->drawPrimitives(MTL::PrimitiveTypeTriangle, static_cast<NS::UInteger>(0),
+                            static_cast<NS::UInteger>(mesh.vertices.size()));
+  }
+
   encoder->endEncoding();
 
   passDesc->release();

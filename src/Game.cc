@@ -1,5 +1,7 @@
 #include "Game.hpp"
-#include "Renderer.hpp"
+#include "RenderComponents.hpp"
+#include "RenderSystem.hpp"
+#include "Vertex.hpp"
 
 #include <spdlog/spdlog.h>
 
@@ -102,7 +104,7 @@ auto Game::initialize() -> void {
                        game->m_bus.enqueue<KeyEvent>(event);
                      });
 
-  m_renderer = std::make_unique<Renderer>(m_window);
+  m_renderer = std::make_unique<RenderSystem>(m_window);
   m_renderer->init();
 }
 
@@ -111,11 +113,29 @@ auto Game::destroy() -> void {
   glfwTerminate();
 }
 
-auto Game::update() -> void { m_bus.update<KeyEvent>(); }
+auto Game::update() -> void {
+  const f64 wait = SECS_PER_FRAME - glfwGetTime() + m_previousFrameTime;
+  if (wait > 0.0 && wait <= SECS_PER_FRAME) {
+    std::this_thread::sleep_for(std::chrono::duration<f64>(wait));
+  }
+  const f64 deltaTime = glfwGetTime() - m_previousFrameTime;
+  m_previousFrameTime = glfwGetTime();
+  m_bus.update<KeyEvent>();
+}
 
-auto Game::render() -> void { m_renderer->render(); }
+auto Game::render() -> void { m_renderer->render(m_registry); }
 
-auto Game::setup() -> void const {}
+auto Game::setup() -> void {
+  const entt::entity triangle = m_registry.create();
+
+  m_registry.emplace<RenderableComponent>(triangle);
+  auto &[vertices] = m_registry.emplace<MeshComponent>(triangle);
+  vertices = {
+      Vertex{{0.0f, 0.5f}, {1.0f, 0.0f, 0.0f, 1.0f}},
+      Vertex{{-0.5f, -0.5f}, {0.0f, 1.0f, 0.0f, 1.0f}},
+      Vertex{{0.5f, -0.5f}, {0.0f, 0.0f, 1.0f, 1.0f}},
+  };
+}
 
 auto Game::onKeyEvent(const KeyEvent &event) const -> void {
   if (event.key == KeyCode::Escape && event.action == KeyAction::Press) {

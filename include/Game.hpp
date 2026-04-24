@@ -11,7 +11,7 @@
 namespace Engine {
 
 constexpr i32 FPS = 60;
-constexpr f32 MILLION_SECS_PER_FRAME = 1000 / FPS;
+constexpr f64 SECS_PER_FRAME = 1.0 / FPS;
 
 struct Game {
   Game();
@@ -28,7 +28,7 @@ struct Game {
 
   auto render() -> void;
 
-  auto setup() -> void const;
+  auto setup() -> void;
 
   auto run() -> void;
 
@@ -40,9 +40,11 @@ private:
   auto onKeyEvent(const KeyEvent &event) const -> void;
 
   GLFWwindow *m_window{nullptr};
-  std::unique_ptr<class Renderer> m_renderer;
+  std::unique_ptr<class RenderSystem> m_renderer;
   Input m_input;
   entt::dispatcher m_bus;
+  f32 m_previousFrameTime;
+  entt::registry m_registry;
 };
 } // namespace Engine
 

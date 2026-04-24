@@ -54,7 +54,7 @@ FetchContent_MakeAvailable(glfw metal-cpp spdlog entt)
 
 add_executable(${PROJECT_NAME} MACOSX_BUNDLE
     src/main.cc
-    src/Renderer.cc
+    src/RenderSystem.cc
     src/MetalImpl.cc
     src/Game.cc
     src/Input.cc
